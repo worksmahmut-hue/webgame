@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Labiretten Çıkabilir misin?</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:sans-serif;background:#0a0a0a;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;padding:8px 4px 16px;}
+
+
+#baslik{
+  font-size:clamp(18px,4vw,26px);font-weight:900;
+  color:#e32;text-align:center;margin-bottom:2px;
+  text-shadow:0 0 18px #ff2200,0 2px 8px #000,0 0 40px #ff4400;
+  letter-spacing:-0.5px;
+}
+#altbaslik{font-size:11px;color:#555;margin-bottom:6px;text-align:center;}
+
+
+#ust-bar{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap;justify-content:center;}
+.oyuncu-skor{font-size:12px;padding:4px 10px;border-radius:20px;font-weight:700;transition:all 0.3s;}
+.oyuncu-skor.aktif{transform:scale(1.1);box-shadow:0 0 12px rgba(255,255,255,0.25);}
+#o1-kutu{background:rgba(100,180,255,0.12);border:1.5px solid #64b4ff;color:#64b4ff;}
+#o2-kutu{background:rgba(255,150,200,0.12);border:1.5px solid #ff96c8;color:#ff96c8;}
+#tema-kutu{font-size:11px;color:#888;}#tema-kutu span{font-weight:600;color:#ccc;}
+#tur-kutu{font-size:11px;color:#aaa;}
+
+
+#burger-wrap{position:fixed;top:12px;right:12px;z-index:999;}
+#burger-btn{background:#1a1a1a;border:1px solid #444;border-radius:8px;width:38px;height:38px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;transition:background 0.2s;}
+#burger-btn:hover{background:#2a2a2a;}
+#burger-btn span{display:block;width:20px;height:2px;background:#ccc;border-radius:2px;transition:all 0.2s;}
+#burger-menu{display:none;position:absolute;top:46px;right:0;background:#111;border:1px solid #333;border-radius:10px;min-width:180px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,0.7);}
+#burger-wrap:hover #burger-menu,#burger-menu:hover{display:block;}
+.menu-item{padding:11px 16px;color:#ccc;font-size:13px;cursor:pointer;transition:background 0.15s;user-select:none;}
+.menu-item:hover{background:#222;color:#fff;}
+
+
+#modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.75);z-index:1000;align-items:center;justify-content:center;padding:16px;}
+#modal-overlay.ac{display:flex;animation:fadeIn 0.2s ease;}
+#modal-kutu{background:#111;border:1px solid #333;border-radius:16px;max-width:440px;width:100%;padding:26px 24px;position:relative;max-height:90vh;overflow-y:auto;}
+#modal-kapat{position:absolute;top:12px;right:14px;background:none;border:none;color:#666;font-size:20px;cursor:pointer;line-height:1;}
+#modal-kapat:hover{color:#fff;}
+#modal-baslik{font-size:17px;font-weight:800;color:#fff;margin-bottom:14px;text-align:center;}
+.modal-icerik p{color:#bbb;font-size:13px;line-height:1.75;text-align:justify;}
+
+.grup-bas{font-size:15px;font-weight:700;color:#ffd700;margin-bottom:10px;text-align:center;text-shadow:0 0 10px rgba(255,215,0,0.4);}
+.grup-liste{display:flex;flex-direction:column;gap:6px;}
+.grup-uye{color:#aaa;font-size:12px;text-align:center;padding:4px 0;border-bottom:1px solid #222;}
+.grup-uye:last-child{border-bottom:none;}
+.grup-etiket{font-size:10px;color:#666;display:block;margin-bottom:1px;}
+
+
+#oyun-alani{display:flex;gap:8px;align-items:flex-start;justify-content:center;width:100%;max-width:760px;}
+
+
+#kart-paleti{display:flex;flex-direction:column;gap:5px;width:78px;flex-shrink:0;}
+#kart-paleti h4{color:#888;font-size:9px;text-align:center;margin-bottom:1px;letter-spacing:1px;text-transform:uppercase;}
+.palet-kart{
+  width:78px;height:44px;border-radius:8px;border:1.5px solid #444;
+  background:#1a1a2e;color:#fff;font-size:10px;font-weight:700;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  text-align:center;line-height:1.25;transition:all 0.15s;user-select:none;
+  padding:3px;
+}
+.palet-kart:hover{transform:scale(1.07);box-shadow:0 0 12px rgba(127,119,221,0.55);}
+.palet-kart.disabled-kart{opacity:0.2;cursor:not-allowed;pointer-events:none;}
+
+/* LABİRENT */
+#sahne-wrap{position:relative;display:inline-block;flex-shrink:0;}
+#bg-canvas{position:absolute;top:0;left:0;pointer-events:none;z-index:0;border-radius:10px;}
+canvas#c{position:relative;z-index:1;border-radius:10px;display:block;}
+
+/* SEÇİLEN KARTLAR (sağ) */
+#secilen-sag{display:flex;flex-direction:column;align-items:flex-start;width:78px;flex-shrink:0;}
+#secilen-sag h4{color:#888;font-size:9px;text-align:center;width:100%;margin-bottom:3px;letter-spacing:1px;text-transform:uppercase;}
+#secilen-kartlar{position:relative;width:78px;min-height:44px;}
+.secilen-kart{
+  position:absolute;width:78px;height:44px;border-radius:8px;
+  border:1.5px solid #7F77DD;background:#0d0d20;
+  color:#fff;font-size:9px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+  text-align:center;line-height:1.25;
+  box-shadow:0 3px 10px rgba(0,0,0,0.6);cursor:pointer;
+  transition:filter 0.15s;
+}
+.secilen-kart:hover{filter:brightness(1.4);}
+#kod-btns{display:flex;flex-direction:column;gap:5px;margin-top:6px;width:100%;}
+#calistir-btn{
+  background:#1d6a3a;border:1px solid #2ecc71;border-radius:7px;
+  padding:7px 0;font-size:11px;font-weight:700;color:#7fffb0;cursor:pointer;width:100%;
+  box-shadow:0 0 14px rgba(46,204,113,0.4),0 2px 6px rgba(0,0,0,0.6);
+  transition:all 0.2s;
+}
+#calistir-btn:hover{background:#27ae60;box-shadow:0 0 22px rgba(46,204,113,0.7),0 2px 8px rgba(0,0,0,0.6);}
+#geri-btn{
+  background:#2a2a2a;border:1px solid #666;border-radius:7px;
+  padding:6px 0;font-size:11px;font-weight:700;color:#ccc;cursor:pointer;width:100%;
+  box-shadow:0 0 10px rgba(150,150,150,0.2),0 2px 5px rgba(0,0,0,0.5);
+  transition:all 0.2s;
+}
+#geri-btn:hover{background:#3a3a3a;box-shadow:0 0 16px rgba(200,200,200,0.3),0 2px 6px rgba(0,0,0,0.5);}
+#temizle-btn{
+  background:#5a1010;border:1px solid #e74c3c;border-radius:7px;
+  padding:6px 0;font-size:11px;font-weight:700;color:#ffaaaa;cursor:pointer;width:100%;
+  box-shadow:0 0 14px rgba(231,76,60,0.4),0 2px 6px rgba(0,0,0,0.6);
+  transition:all 0.2s;
+}
+#temizle-btn:hover{background:#c0392b;box-shadow:0 0 22px rgba(231,76,60,0.7),0 2px 8px rgba(0,0,0,0.6);}
+#calistir-btn:disabled,#geri-btn:disabled,#temizle-btn:disabled{opacity:0.3;cursor:not-allowed;box-shadow:none;}
+
+/* OVERLAY */
+#overlay{display:none;position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);align-items:center;justify-content:center;z-index:20;border-radius:10px;}
+#overlay.goster{display:flex;animation:fadeIn 0.2s ease;}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes popIn{from{transform:scale(0.7);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes popOut{from{transform:scale(1);opacity:1}to{transform:scale(0.7);opacity:0}}
+
+/* SORU KARTI */
+#kart{background:#fff;border-radius:13px;padding:16px 20px;max-width:340px;width:90%;box-shadow:0 8px 28px rgba(0,0,0,0.4);animation:popIn 0.3s cubic-bezier(0.34,1.56,0.64,1);}
+#kart.kapat{animation:popOut 0.25s ease forwards;}
+#kart-baslik{font-size:10px;color:#888;margin-bottom:2px;text-align:center;text-transform:uppercase;letter-spacing:1px;}
+#kart-tur{font-size:10px;color:#7F77DD;font-weight:700;text-align:center;margin-bottom:5px;}
+#kart-soru{font-size:13px;font-weight:600;color:#111;text-align:center;margin-bottom:11px;line-height:1.5;}
+.secenekler{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.secenek-btn{background:#f5f5f5;border:1.5px solid #ddd;border-radius:7px;padding:7px 4px;font-size:11px;cursor:pointer;color:#111;transition:all 0.15s;text-align:center;line-height:1.3;}
+.secenek-btn:hover{background:#e8e8ff;border-color:#7F77DD;transform:scale(1.03);}
+.secenek-btn.dogru{background:#d4f5e2;border-color:#1D9E75;color:#0a5c3e;}
+.secenek-btn.yanlis{background:#fde8e8;border-color:#e24b4a;color:#7a1a1a;}
+.secenek-btn:disabled{cursor:default;transform:none;}
+
+/* ÇARK KARTI */
+#cark-kart{background:linear-gradient(135deg,#1a1a2e,#16213e);border:1.5px solid #444;border-radius:13px;padding:20px;max-width:280px;width:90%;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,0.5);animation:popIn 0.3s cubic-bezier(0.34,1.56,0.64,1);}
+#cark-kart.kapat{animation:popOut 0.25s ease forwards;}
+#cark-kart h3{color:#fff;font-size:13px;margin-bottom:8px;}
+#cark-sonuc{font-size:17px;font-weight:800;margin:10px 0;min-height:24px;}
+#cark-devam{background:#fff;border:none;border-radius:7px;padding:6px 16px;font-size:11px;cursor:pointer;color:#111;margin-top:4px;}
+#cark-devam:hover{background:#eee;}
+
+/* BEKLEME OVERLAY */
+#bekleme-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.93);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:500;padding:20px;}
+#bekleme-overlay h2{color:#fff;font-size:clamp(14px,3.5vw,18px);margin-bottom:10px;text-align:center;line-height:1.4;}
+#bekleme-overlay p{color:#888;font-size:12px;text-align:center;}
+#bekleme-sayac{font-size:80px;font-weight:800;color:#7F77DD;margin:10px 0;line-height:1;text-shadow:0 0 30px #7F77DD;}
+#kod-yazan-aciklama{font-size:15px;font-weight:800;margin-top:12px;padding:11px 22px;border-radius:12px;text-align:center;display:none;}
+
+#puan-gosterge{position:absolute;font-size:18px;font-weight:800;pointer-events:none;opacity:0;z-index:30;}
+@keyframes puanUc{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-46px)}}
+
+#mesaj{margin-top:7px;font-size:12px;font-weight:600;color:#ddd;min-height:16px;text-align:center;max-width:680px;padding:0 8px;}
+#butonlar{margin-top:7px;}
+button.ana-btn{
+  background:#1a1a1a;border:1px solid #555;border-radius:8px;
+  padding:7px 18px;font-size:12px;cursor:pointer;color:#ddd;
+  box-shadow:0 0 12px rgba(255,255,255,0.08),0 2px 5px rgba(0,0,0,0.5);
+  transition:all 0.2s;
+}
+button.ana-btn:hover{background:#2a2a2a;box-shadow:0 0 18px rgba(255,255,255,0.15),0 2px 6px rgba(0,0,0,0.5);}
+#copyright{margin-top:8px;font-size:15px;color:#2a2a2a;text-align:center;letter-spacing:0.5px;}
+
+/* RESPONSIVE */
+@media(max-width:600px){
+  #oyun-alani{gap:4px;}
+  #kart-paleti,#secilen-sag{width:62px;}
+  .palet-kart,.secilen-kart{width:62px;height:40px;font-size:9px;}
+  #calistir-btn,#geri-btn,#temizle-btn{font-size:9px;padding:5px 0;}
+  #secilen-kartlar{width:62px;}
+}
+@media(max-width:420px){
+  #kart-paleti,#secilen-sag{width:54px;}
+  .palet-kart,.secilen-kart{width:54px;height:38px;font-size:8px;}
+}
+</style>
+</head>
+<body>
+
+<!-- BURGER MENU -->
+<div id="burger-wrap">
+  <button id="burger-btn" aria-label="Menü">
+    <span></span><span></span><span></span>
+  </button>
+  <div id="burger-menu">
+    <div class="menu-item" onclick="modalAc('hakkimizda')">📄 Hakkımızda</div>
+    <div class="menu-item" onclick="modalAc('grup')">👥 Grup Üyeleri</div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay" onclick="modalKapat(event)">
+  <div id="modal-kutu">
+    <button id="modal-kapat" onclick="modalKapat()">✕</button>
+    <div id="modal-baslik"></div>
+    <div id="modal-icerik" class="modal-icerik"></div>
+  </div>
+</div>
+
+<!-- BEKLEME EKRANI -->
+<div id="bekleme-overlay">
+  <h2>⏳ 3 saniye bekleyin, kod yazan<br>rastgele bir şekilde seçiliyor...</h2>
+  <div id="bekleme-sayac">3</div>
+  <p id="bekleme-alt">Lütfen bekleyin...</p>
+  <div id="kod-yazan-aciklama"></div>
+</div>
+
+<div id="baslik">Labiretten Çıkabilir misin?</div>
+<br>
+<br>
+<div id="ust-bar">
+  <div class="oyuncu-skor aktif" id="o1-kutu">🔵 O1: <span id="skor1">100</span></div>
+  <div id="tur-kutu"></div>
+  <div class="oyuncu-skor" id="o2-kutu">🩷 O2: <span id="skor2">100</span></div>
+  <div id="tema-kutu">Tema: <span id="tema-adi">—</span></div>
+</div>
+
+<div id="oyun-alani">
+  <!-- SOL: Kart Paleti -->
+  <div id="kart-paleti">
+    <h4>KARTLAR</h4>
+    <div class="palet-kart" style="border-color:#9d99ff;color:#c4c0ff;" onclick="kartEkle('sol90')">↺<br>90° Sola</div>
+    <div class="palet-kart" style="border-color:#9d99ff;color:#c4c0ff;" onclick="kartEkle('sag90')">↻<br>90° Sağa</div>
+    <div class="palet-kart" style="border-color:#2ecc71;color:#7fffb0;" onclick="kartEkle('ileri')">⬆<br>İleri 1</div>
+    <div class="palet-kart" style="border-color:#e74c3c;color:#ffaaaa;" onclick="kartEkle('geri')">⬇<br>Geri 1</div>
+    <div class="palet-kart" style="border-color:#3498db;color:#aaddff;" onclick="kartEkle('solAdim')">⬅<br>Sol 1</div>
+    <div class="palet-kart" style="border-color:#3498db;color:#aaddff;" onclick="kartEkle('sagAdim')">➡<br>Sağ 1</div>
+    <div class="palet-kart" style="border-color:#e67e22;color:#ffd090;" onclick="kartEkle('2x')">✕2<br>2x</div>
+  </div>
+
+  <!-- ORTA: Labirent -->
+  <div id="sahne-wrap">
+    <canvas id="bg-canvas"></canvas>
+    <canvas id="c"></canvas>
+    <div id="overlay">
+      <div id="kart">
+        <div id="kart-baslik">Soru</div>
+        <div id="kart-tur"></div>
+        <div id="kart-soru"></div>
+        <div class="secenekler" id="secenekler"></div>
+      </div>
+      <div id="cark-kart" style="display:none">
+        <h3>🎡 Çark Sonucu</h3>
+        <div id="cark-sonuc"></div>
+        <button id="cark-devam" onclick="carkKapat()">Devam Et</button>
+      </div>
+    </div>
+    <div id="puan-gosterge"></div>
+  </div>
+
+  <!-- SAĞ: Seçilen Kartlar -->
+  <div id="secilen-sag">
+    <h4 id="secilen-baslik">KOD</h4>
+    <div id="secilen-kartlar"></div>
+    <div id="kod-btns">
+      <button id="calistir-btn">▶ Çalıştır</button>
+      <button id="geri-btn" onclick="sonKartiSil()">⌫ Geri</button>
+      <button id="temizle-btn" onclick="koduTemizle()">✕ Temizle</button>
+    </div>
+  </div>
+</div>
+
+<div id="mesaj"></div>
+<div id="butonlar"><button class="ana-btn" onclick="yeniOyun()">Yeni Labirent</button></div>
+<div id="copyright">© 2026 Şehit Ayhan Güngör Anadolu Lisesi — All Rights Reserved</div>
+
+<script>
+// ===== CANVAS BOYUTU =====
+function kanvasBoyut(){
+  const maxW=Math.min(window.innerWidth-180,500);
+  const boyut=Math.max(260,maxW);
+  return boyut;
+}
+let BOYUT=kanvasBoyut();
+let COLS=13,ROWS=13;
+let CELL=BOYUT/COLS;
+
+const mainCanvas=document.getElementById('c');
+const bgCanvas=document.getElementById('bg-canvas');
+const ctx=mainCanvas.getContext('2d');
+const bgCtx=bgCanvas.getContext('2d');
+const overlay=document.getElementById('overlay');
+const kartEl=document.getElementById('kart');
+const carkKartEl=document.getElementById('cark-kart');
+
+function kanvayiAyarla(){
+  BOYUT=kanvasBoyut();CELL=BOYUT/COLS;
+  mainCanvas.width=BOYUT;mainCanvas.height=BOYUT;
+  bgCanvas.width=BOYUT;bgCanvas.height=BOYUT;
+}
+kanvayiAyarla();
+window.addEventListener('resize',()=>{kanvayiAyarla();if(typeof grid!=='undefined')draw();if(typeof bgBalls!=='undefined')bgCiz();});
+
+const YONLER=[{dx:0,dy:-1},{dx:1,dy:0},{dx:0,dy:1},{dx:-1,dy:0}];
+const KART_BILGI={
+  sol90:{etiket:'↺ 90°\nSola',renk:'#1a1a3a',cizgi:'#9d99ff'},
+  sag90:{etiket:'↻ 90°\nSağa',renk:'#1a1a3a',cizgi:'#9d99ff'},
+  ileri:{etiket:'⬆ İleri\n1 Adım',renk:'#0d2a18',cizgi:'#2ecc71'},
+  geri:{etiket:'⬇ Geri\n1 Adım',renk:'#2a0d0d',cizgi:'#e74c3c'},
+  solAdim:{etiket:'⬅ Sol\n1 Adım',renk:'#0d1a2a',cizgi:'#3498db'},
+  sagAdim:{etiket:'➡ Sağ\n1 Adım',renk:'#0d1a2a',cizgi:'#3498db'},
+  '2x':{etiket:'✕2\n2x',renk:'#2a1500',cizgi:'#e67e22'},
+};
+
+const TEMALAR=[
+  {ad:'🌲 Orman',duvar:'#2d5a1b',zemin:'#1a3a0a',cikis:'#4CAF50',sayiRenk:'#5dba3c'},
+  {ad:'🌊 Deniz',duvar:'#0a3d6b',zemin:'#071e38',cikis:'#29b6f6',sayiRenk:'#29b6f6'},
+  {ad:'🌾 Çiftlik',duvar:'#7a5c1e',zemin:'#3b2a0a',cikis:'#bc9a0f',sayiRenk:'#bc9a0f'},
+  {ad:'🏰 Kale',duvar:'#4a4a5a',zemin:'#1c1c26',cikis:'#b39ddb',sayiRenk:'#b39ddb'},
+];
+let tema=TEMALAR[0],grid,bitis,sayilar,carklar;
+let oyuncular,aktifOyuncu,kodYazan,kodOynayan;
+let secilenKartlar=[],oyunFazi='bekleme',animDevam=false,o1Rota=[];
+let bgBalls=[],aktifSoru,aktifNesne;
+
+// ===== MODAL =====
+function modalAc(tip){
+  const ov=document.getElementById('modal-overlay');
+  const baslik=document.getElementById('modal-baslik');
+  const icerik=document.getElementById('modal-icerik');
+  if(tip==='hakkimizda'){
+    baslik.textContent='📄 Hakkımızda';
+    icerik.innerHTML=`<p>Merhaba, biz Şehit Ayhan Güngör Anadolu Lisesi'nden TÜBİTAK projesi hazırlamak amacıyla kurulan bir grubuz. Misyonumuz, projemizin herkes tarafından beğenilmesidir. Çünkü bizim oyunumuz sadece bir oyun değil; aynı zamanda bir zeka testidir ve insan zekasını kod yazmak ve matematik soruları çözmek yoluyla geliştirmeyi amaçlar.</p>`;
+  }else{
+    baslik.textContent='👥 Grup Üyeleri';
+    icerik.innerHTML=`
+      <div style="margin-bottom:14px;">
+        <div class="grup-bas">🎓 Baş Öğretmen ve Yönetmen</div>
+        <div style="text-align:center;color:#ffd700;font-size:14px;font-weight:700;padding:8px;background:rgba(255,215,0,0.07);border-radius:8px;border:1px solid rgba(255,215,0,0.2);">Betül Bakıner Bıçakçı</div>
+      </div>
+      <div>
+        <div style="font-size:10px;color:#666;text-align:center;margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;">Öğrenci Üyeler</div>
+        <div class="grup-liste">
+          <div class="grup-uye">Emine Nur Keleş</div>
+          <div class="grup-uye">Zekiye Gül Uludağ</div>
+        </div>
+      </div>`;
+  }
+  ov.classList.add('ac');
+}
+function modalKapat(e){
+  if(e&&e.target!==document.getElementById('modal-overlay')&&e.type==='click')return;
+  document.getElementById('modal-overlay').classList.remove('ac');
+}
+document.getElementById('modal-kapat').onclick=()=>document.getElementById('modal-overlay').classList.remove('ac');
+
+// ===== BG TOPLAR =====
+function bgOlustur(){
+  bgBalls=[];
+  for(let i=0;i<5;i++) bgBalls.push({x:30+Math.random()*(BOYUT-60),y:30+Math.random()*(BOYUT-60),r:CELL*0.42+Math.random()*CELL*0.18});
+}
+function bgCiz(){
+  bgCtx.clearRect(0,0,BOYUT,BOYUT);bgCtx.fillStyle='#0a0a0a';bgCtx.fillRect(0,0,BOYUT,BOYUT);
+  bgBalls.forEach(b=>{
+    const g=bgCtx.createRadialGradient(b.x-b.r*0.3,b.y-b.r*0.3,b.r*0.1,b.x,b.y,b.r);
+    g.addColorStop(0,'#ff4444');g.addColorStop(0.6,'#cc0000');g.addColorStop(1,'rgba(100,0,0,0)');
+    bgCtx.save();bgCtx.shadowColor='#ff2200';bgCtx.shadowBlur=20;
+    bgCtx.fillStyle=g;bgCtx.beginPath();bgCtx.arc(b.x,b.y,b.r,0,Math.PI*2);bgCtx.fill();bgCtx.restore();
+  });
+}
+
+// ===== LABİRENT =====
+function Cell(x,y){return{x,y,walls:[true,true,true,true],visited:false};}
+function idx(x,y){return y*COLS+x;}
+function nbrs(g,c){
+  const res=[];
+  [[0,-1],[1,0],[0,1],[-1,0]].forEach(([dx,dy],i)=>{
+    const nx=c.x+dx,ny=c.y+dy;
+    if(nx>=0&&nx<COLS&&ny>=0&&ny<ROWS&&!g[idx(nx,ny)].visited)res.push({cell:g[idx(nx,ny)],dir:i});
+  });return res;
+}
+function rmWall(a,b,d){a.walls[d]=false;b.walls[(d+2)%4]=false;}
+function genMaze(){
+  grid=[];
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)grid.push(Cell(x,y));
+  const stk=[grid[0]];grid[0].visited=true;
+  while(stk.length){
+    const cur=stk[stk.length-1];const nb=nbrs(grid,cur);
+    if(!nb.length){stk.pop();continue;}
+    const {cell,dir}=nb[Math.floor(Math.random()*nb.length)];
+    rmWall(cur,cell,dir);cell.visited=true;stk.push(cell);
+  }
+}
+
+// ===== SORULAR =====
+const SORULAR=[
+  {tur:'Alan & Çevre',soru:"Taban 8, yük 5 cm üçgenin alanı?",cevap:20,yanlis:[16,24,40,13]},
+  {tur:'Alan & Çevre',soru:"Yarıçapı 7 cm dairenin alanı? (π≈3,14)",cevap:154,yanlis:[44,98,49,120]},
+  {tur:'Alan & Çevre',soru:"Kenarı 6 cm karenin alanı?",cevap:36,yanlis:[24,12,30,48]},
+  {tur:'Alan & Çevre',soru:"10×4 cm paralelkenarın alanı?",cevap:40,yanlis:[28,14,20,50]},
+  {tur:'Alan & Çevre',soru:"9×4 cm dikdörtgenin çevresi?",cevap:26,yanlis:[36,13,22,40]},
+  {tur:'Alan & Çevre',soru:"Çevresi 32 cm karenin kenarı?",cevap:8,yanlis:[4,16,12,6]},
+  {tur:'Alan & Çevre',soru:"Kenarı 6 cm eşkenar üçgenin çevresi?",cevap:18,yanlis:[12,24,36,9]},
+  {tur:'Alan & Çevre',soru:"Taban 6, yük 9 cm üçgenin alanı?",cevap:27,yanlis:[54,15,18,30]},
+  {tur:'Açılar',soru:"Bir üçgenin iki açısı 60° ve 70°. Üçüncüsü?",cevap:50,yanlis:[40,60,70,80]},
+  {tur:'Açılar',soru:"Bütünler açı çifti 35°. Diğeri?",cevap:145,yanlis:[135,55,125,155]},
+  {tur:'Açılar',soru:"Açıları 2x,3x,4x üçgenin en büyük açısı?",cevap:80,yanlis:[60,40,90,100]},
+  {tur:'Açılar',soru:"Dik üçgende iki keskin açı toplamı?",cevap:90,yanlis:[180,45,60,120]},
+  {tur:'Açılar',soru:"Bütünleri 110° olan açı?",cevap:70,yanlis:[80,60,110,100]},
+  {tur:'Açılar',soru:"Taban açıları 50° ikizkenar üçgenin tepe açısı?",cevap:80,yanlis:[50,100,60,90]},
+  {tur:'Açılar',soru:"Yarısı 35° olan açı?",cevap:70,yanlis:[35,105,140,17]},
+  {tur:'Açılar',soru:"Düzgün altıgenin iç açısı?",cevap:120,yanlis:[90,108,135,60]},
+  {tur:'İşçi Problemi',soru:"Ahmet 6 saat, Mehmet 12 saatte. Birlikte?",cevap:4,yanlis:[6,3,9,5]},
+  {tur:'İşçi Problemi',soru:"3 işçi 12 günde. 6 işçi kaç günde?",cevap:6,yanlis:[4,8,9,24]},
+  {tur:'İşçi Problemi',soru:"5 işçi 8 günde. 4 günde kaç işçi?",cevap:10,yanlis:[8,6,12,20]},
+  {tur:'İşçi Problemi',soru:"4 kişi 3 günde. 2 kişi kaç günde?",cevap:6,yanlis:[3,8,4,12]},
+  {tur:'İşçi Problemi',soru:"6 işçi 20 günde. 4 işçi kaç günde?",cevap:30,yanlis:[15,24,40,12]},
+  {tur:'İşçi Problemi',soru:"Ali 8 saat, Veli 4 saatte. Birlikte?",cevap:3,yanlis:[6,4,2,5]},
+  {tur:'Yaş Problemi',soru:"Baba 4×oğul, toplam 40. Baba?",cevap:32,yanlis:[28,36,20,24]},
+  {tur:'Yaş Problemi',soru:"Ahmet Mehmet'ten 6 büyük, toplam 30. Ahmet?",cevap:18,yanlis:[12,20,15,24]},
+  {tur:'Yaş Problemi',soru:"Toplam 25, fark 7. Büyük kardeş?",cevap:16,yanlis:[18,14,12,20]},
+  {tur:'Yaş Problemi',soru:"Anne 3×kız, toplam 48. Kız?",cevap:12,yanlis:[8,16,10,14]},
+  {tur:'Yaş Problemi',soru:"2:3:5 oranında, toplam 60. En büyük?",cevap:30,yanlis:[18,24,12,36]},
+  {tur:'Yaş Problemi',soru:"Ali 5 yıl önce babanın yarısıydı. Ali=20. Baba?",cevap:40,yanlis:[35,45,30,50]},
+];
+function soruSec(){
+  const s=SORULAR[Math.floor(Math.random()*SORULAR.length)];
+  const H=['A','B','C','D','E'];
+  const sec=[s.cevap,...s.yanlis.slice(0,4)];sec.sort(()=>Math.random()-0.5);
+  const dogru=H[sec.indexOf(s.cevap)];
+  return{tur:s.tur,soru:s.soru,secenekler:sec.map((v,i)=>({harf:H[i],deger:v})),dogru};
+}
+
+// ===== ÇARK =====
+const CARK=[
+  {yazi:'🎉 +20 Puan!',etki:20,renk:'#2ecc71'},
+  {yazi:'✨ +10 Puan!',etki:10,renk:'#27ae60'},
+  {yazi:'💀 -10 Puan!',etki:-10,renk:'#e74c3c'},
+  {yazi:'📦 Boş Kart',etki:0,renk:'#888'},
+  {yazi:'🔄 Başa Dön!',etki:'reset',renk:'#e67e22'},
+  {yazi:'❓ Soru Geliyor!',etki:'soru',renk:'#7F77DD'},
+];
+function rastgeleCark(){const r=Math.random();return r<0.2?CARK[0]:r<0.45?CARK[1]:r<0.65?CARK[2]:r<0.78?CARK[3]:r<0.88?CARK[4]:CARK[5];}
+
+// ===== NESNELER =====
+function nesneOlustur(){
+  sayilar=[];carklar=[];
+  const used=new Set(['0,0',`${COLS-1},${ROWS-1}`]);
+  let d=0;
+  while(sayilar.length<8&&d<500){d++;const x=Math.floor(Math.random()*COLS),y=Math.floor(Math.random()*ROWS),k=`${x},${y}`;if(used.has(k))continue;used.add(k);sayilar.push({x,y,sayi:Math.floor(Math.random()*9)+1,soruO1:soruSec(),soruO2:soruSec(),o1ok:false,o2ok:false});}
+  d=0;
+  while(carklar.length<4&&d<500){d++;const x=Math.floor(Math.random()*COLS),y=Math.floor(Math.random()*ROWS),k=`${x},${y}`;if(used.has(k))continue;used.add(k);carklar.push({x,y,o1ok:false,o2ok:false});}
+}
+
+// ===== ÇİZİM =====
+function drawOyuncu(o,aktif){
+  const cx=o.x*CELL+CELL/2,cy=o.y*CELL+CELL/2,r=CELL/2-2;
+  const v=YONLER[o.yonIdx];const dx=v.dx,dy=v.dy,px=-dy,py=dx,ux=-dy,uy=dx;
+  if(aktif){ctx.save();ctx.shadowColor=o.renk;ctx.shadowBlur=14;ctx.fillStyle=o.renk;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();ctx.restore();}
+  ctx.fillStyle=o.renk;ctx.strokeStyle='rgba(255,255,255,0.4)';ctx.lineWidth=aktif?2:1;
+  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+  const eF=r*0.18,eU=r*0.28,eS=r*0.27,eR=r*0.16,pR=eR*0.56,pS=r*0.06;
+  [1,-1].forEach(s=>{
+    const ex=cx+dx*eF+px*eS*s+ux*eU,ey=cy+dy*eF+py*eS*s+uy*eU;
+    ctx.fillStyle='#fff';ctx.strokeStyle='#333';ctx.lineWidth=0.8;
+    ctx.beginPath();ctx.arc(ex,ey,eR,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle=o.gozRenk;ctx.beginPath();ctx.arc(ex+dx*pS,ey+dy*pS,pR,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.7)';ctx.beginPath();ctx.arc(ex+dx*pS-pR*0.3,ey+dy*pS-pR*0.3,pR*0.28,0,Math.PI*2);ctx.fill();
+  });
+  if(!aktif){ctx.fillStyle='rgba(0,0,0,0.38)';ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();}
+}
+function drawCark(c){
+  const cx=c.x*CELL+CELL/2,cy=c.y*CELL+CELL/2,r=CELL/2-3;
+  ctx.save();ctx.shadowColor='#FFD700';ctx.shadowBlur=10;ctx.strokeStyle='#FFD700';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();ctx.restore();
+  ctx.fillStyle='rgba(255,200,0,0.12)';ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
+  ctx.font=`bold ${Math.floor(CELL*0.42)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🎡',cx,cy);
+}
+function draw(){
+  ctx.clearRect(0,0,BOYUT,BOYUT);ctx.fillStyle=tema.zemin;ctx.fillRect(0,0,BOYUT,BOYUT);
+  grid.forEach(c=>{
+    const px=c.x*CELL,py=c.y*CELL;ctx.strokeStyle=tema.duvar;ctx.lineWidth=1.8;ctx.beginPath();
+    if(c.walls[0]){ctx.moveTo(px,py);ctx.lineTo(px+CELL,py);}
+    if(c.walls[1]){ctx.moveTo(px+CELL,py);ctx.lineTo(px+CELL,py+CELL);}
+    if(c.walls[2]){ctx.moveTo(px+CELL,py+CELL);ctx.lineTo(px,py+CELL);}
+    if(c.walls[3]){ctx.moveTo(px,py+CELL);ctx.lineTo(px,py);}
+    ctx.stroke();
+  });
+  ctx.save();ctx.shadowColor=tema.cikis;ctx.shadowBlur=10;ctx.fillStyle=tema.cikis;ctx.beginPath();ctx.roundRect(bitis.x*CELL+2,bitis.y*CELL+2,CELL-4,CELL-4,4);ctx.fill();ctx.restore();
+  ctx.fillStyle='#fff';ctx.font=`bold ${Math.floor(CELL*0.4)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('★',bitis.x*CELL+CELL/2,bitis.y*CELL+CELL/2);
+  sayilar.forEach(s=>{
+    ctx.save();ctx.shadowColor=tema.sayiRenk;ctx.shadowBlur=7;ctx.fillStyle=tema.sayiRenk;ctx.beginPath();ctx.roundRect(s.x*CELL+3,s.y*CELL+3,CELL-6,CELL-6,5);ctx.fill();ctx.restore();
+    ctx.fillStyle='#fff';ctx.font=`bold ${Math.floor(CELL*0.45)}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s.sayi,s.x*CELL+CELL/2,s.y*CELL+CELL/2);
+  });
+  carklar.forEach(c=>drawCark(c));
+  drawOyuncu(oyuncular[1-aktifOyuncu],false);
+  drawOyuncu(oyuncular[aktifOyuncu],true);
+}
+
+// ===== UI =====
+function updateUI(){
+  document.getElementById('skor1').textContent=oyuncular[0].skor;
+  document.getElementById('skor2').textContent=oyuncular[1].skor;
+  document.getElementById('o1-kutu').classList.toggle('aktif',aktifOyuncu===0);
+  document.getElementById('o2-kutu').classList.toggle('aktif',aktifOyuncu===1);
+  const faz={kodYazma:`✏️ O${kodYazan+1} kodu yazıyor`,animasyon:`▶ O${kodYazan+1} oynuyor`,oyuncu2:`🔄 O${kodOynayan+1} sırası`,bitti:'🏆 Bitti'};
+  document.getElementById('tur-kutu').textContent=faz[oyunFazi]||'';
+}
+function puanGoster(m,r){
+  const o=oyuncular[aktifOyuncu];
+  const el=document.getElementById('puan-gosterge');
+  el.textContent=m;el.style.color=r;
+  el.style.left=(o.x*CELL+CELL/2-18)+'px';el.style.top=(o.y*CELL)+'px';
+  el.style.opacity='1';el.style.animation='none';void el.offsetWidth;el.style.animation='puanUc 0.9s ease forwards';
+}
+
+// ===== KART =====
+function kartGoster(nesne){
+  aktifNesne=nesne;
+  const isO1=aktifOyuncu===kodYazan;
+  aktifSoru=isO1?nesne.soruO1:nesne.soruO2;
+  document.getElementById('kart-tur').textContent=aktifSoru.tur;
+  document.getElementById('kart-soru').textContent=aktifSoru.soru;
+  const sd=document.getElementById('secenekler');sd.innerHTML='';
+  aktifSoru.secenekler.forEach(opt=>{
+    const b=document.createElement('button');b.className='secenek-btn';
+    b.textContent=`${opt.harf}) ${opt.deger}`;b.onclick=()=>cevapla(opt.harf,b);sd.appendChild(b);
+  });
+  kartEl.classList.remove('kapat');kartEl.style.display='';carkKartEl.style.display='none';
+  overlay.classList.add('goster');
+}
+function cevapla(harf,btn){
+  document.querySelectorAll('.secenek-btn').forEach(b=>b.disabled=true);
+  const dogru=aktifSoru.dogru;const o=oyuncular[aktifOyuncu];
+  if(harf===dogru){btn.classList.add('dogru');o.skor+=10;updateUI();puanGoster('+10','#2ecc71');}
+  else{btn.classList.add('yanlis');document.querySelectorAll('.secenek-btn').forEach(b=>{if(b.textContent.startsWith(dogru+')'))b.classList.add('dogru');});o.skor-=10;updateUI();puanGoster('-10','#e74c3c');}
+  if(aktifOyuncu===kodYazan)aktifNesne.o1ok=true;else aktifNesne.o2ok=true;
+  setTimeout(()=>{kartEl.classList.add('kapat');setTimeout(()=>{overlay.classList.remove('goster');animDevam=true;draw();},260);},900);
+}
+function carkIsle(cark){
+  if(aktifOyuncu===kodYazan)cark.o1ok=true;else cark.o2ok=true;
+  const sonuc=rastgeleCark();const o=oyuncular[aktifOyuncu];
+  kartEl.style.display='none';carkKartEl.style.display='block';carkKartEl.classList.remove('kapat');overlay.classList.add('goster');
+  const el=document.getElementById('cark-sonuc');el.textContent='...';el.style.color='#fff';
+  setTimeout(()=>{
+    el.textContent=sonuc.yazi;el.style.color=sonuc.renk;
+    if(sonuc.etki==='reset'){o.x=0;o.y=0;animDevam=false;}
+    else if(sonuc.etki==='soru'){
+      setTimeout(()=>{carkKartEl.classList.add('kapat');setTimeout(()=>{overlay.classList.remove('goster');kartEl.style.display='';carkKartEl.style.display='none';const sh={soruO1:soruSec(),soruO2:soruSec(),o1ok:false,o2ok:false};kartGoster(sh);},260);},900);return;
+    }else if(typeof sonuc.etki==='number'&&sonuc.etki!==0){o.skor+=sonuc.etki;updateUI();puanGoster((sonuc.etki>0?'+':'')+sonuc.etki,sonuc.renk);}
+  },400);
+}
+function carkKapat(){
+  carkKartEl.classList.add('kapat');
+  setTimeout(()=>{overlay.classList.remove('goster');kartEl.style.display='';carkKartEl.style.display='none';animDevam=true;draw();},260);
+}
+
+// ===== KOD YAZMA =====
+function kartEkle(tip){if(oyunFazi!=='kodYazma')return;secilenKartlar.push(tip);guncelleSag();}
+function sonKartiSil(){if(oyunFazi!=='kodYazma')return;secilenKartlar.pop();guncelleSag();}
+function koduTemizle(){if(oyunFazi!=='kodYazma')return;secilenKartlar=[];guncelleSag();}
+
+const K_H=44,K_OFSET=18;
+function guncelleSag(){
+  const wrap=document.getElementById('secilen-kartlar');
+  wrap.innerHTML='';const n=secilenKartlar.length;
+  wrap.style.height=(n===0?0:K_H+(n-1)*K_OFSET)+'px';
+  secilenKartlar.forEach((tip,i)=>{
+    const info=KART_BILGI[tip];
+    const div=document.createElement('div');div.className='secilen-kart';
+    div.style.top=(i*K_OFSET)+'px';div.style.zIndex=i+1;
+    div.style.background=info.renk;div.style.borderColor=info.cizgi;div.style.color=info.cizgi;
+    div.innerHTML=info.etiket.replace('\n','<br>');
+    div.onclick=(()=>{const ii=i;return()=>{if(oyunFazi==='kodYazma'){secilenKartlar.splice(ii,1);guncelleSag();}};})();
+    wrap.appendChild(div);
+  });
+}
+
+// ===== KOD DERLEME =====
+function derle(liste){
+  const k=[];let i=0;
+  while(i<liste.length){
+    let c=1;while(i<liste.length&&liste[i]==='2x'){c*=2;i++;}
+    if(i<liste.length){for(let j=0;j<c;j++)k.push(liste[i]);i++;}
+  }return k;
+}
+
+// ===== ANİMASYON =====
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+function bekleDevam(){return new Promise(r=>{const t=setInterval(()=>{if(animDevam){clearInterval(t);r();}},80);});}
+
+async function adimO1(komut){
+  const o=oyuncular[kodYazan];
+  if(komut==='sol90'){o.yonIdx=(o.yonIdx-1+4)%4;o1Rota.push({x:o.x,y:o.y,yonIdx:o.yonIdx});draw();await sleep(190);return;}
+  if(komut==='sag90'){o.yonIdx=(o.yonIdx+1)%4;o1Rota.push({x:o.x,y:o.y,yonIdx:o.yonIdx});draw();await sleep(190);return;}
+  const v=YONLER[o.yonIdx];
+  let dx=0,dy=0;
+  if(komut==='ileri'){dx=v.dx;dy=v.dy;}
+  else if(komut==='geri'){dx=-v.dx;dy=-v.dy;}
+  else if(komut==='solAdim'){dx=v.dy;dy=-v.dx;}
+  else if(komut==='sagAdim'){dx=-v.dy;dy=v.dx;}
+  const cur=grid[idx(o.x,o.y)];
+  const DIRS=[[0,-1],[1,0],[0,1],[-1,0]];
+  const dir=DIRS.findIndex(([a,b])=>a===dx&&b===dy);
+  if(dir===-1||cur.walls[dir]){draw();await sleep(160);return;}
+  o.x+=dx;o.y+=dy;o1Rota.push({x:o.x,y:o.y,yonIdx:o.yonIdx});draw();await sleep(240);
+  const s=sayilar.find(s=>s.x===o.x&&s.y===o.y&&!s.o1ok);
+  if(s){animDevam=false;aktifOyuncu=kodYazan;kartGoster(s);await bekleDevam();}
+  const c=carklar.find(c=>c.x===o.x&&c.y===o.y&&!c.o1ok);
+  if(c){animDevam=false;aktifOyuncu=kodYazan;carkIsle(c);await bekleDevam();}
+}
+
+async function calistir(){
+  if(oyunFazi!=='kodYazma'||secilenKartlar.length===0)return;
+  oyunFazi='animasyon';updateUI();paletKapat(true);
+  o1Rota=[];o1Rota.push({x:oyuncular[kodYazan].x,y:oyuncular[kodYazan].y,yonIdx:oyuncular[kodYazan].yonIdx});
+  const komutlar=derle(secilenKartlar);
+  for(let i=0;i<komutlar.length;i++){
+    await adimO1(komutlar[i]);
+    if(oyuncular[kodYazan].x===bitis.x&&oyuncular[kodYazan].y===bitis.y)break;
+  }
+  const o=oyuncular[kodYazan];
+  if(o.x===bitis.x&&o.y===bitis.y){
+    document.getElementById('mesaj').textContent=`🎉 Oyuncu ${kodYazan+1} çıkışa ulaştı! (${o.skor}p) — Sıra Oyuncu ${kodOynayan+1}'de!`;
+    aktifOyuncu=kodOynayan;oyunFazi='oyuncu2';updateUI();
+    document.getElementById('secilen-sag').style.opacity='0.2';document.getElementById('kart-paleti').style.opacity='0.2';
+    await sleep(1200);await oyuncu2Oyna();
+  }else{
+    oyunFazi='kodYazma';updateUI();paletKapat(false);
+    document.getElementById('mesaj').textContent='Kod bitti ama çıkışa ulaşamadın! Düzenleyip tekrar dene.';
+  }
+}
+document.getElementById('calistir-btn').onclick=calistir;
+
+async function oyuncu2Oyna(){
+  const o=oyuncular[kodOynayan];
+  for(let i=1;i<o1Rota.length;i++){
+    const adim=o1Rota[i];o.x=adim.x;o.y=adim.y;o.yonIdx=adim.yonIdx;aktifOyuncu=kodOynayan;draw();await sleep(260);
+    const s=sayilar.find(s=>s.x===o.x&&s.y===o.y&&!s.o2ok);
+    if(s){animDevam=false;aktifOyuncu=kodOynayan;kartGoster(s);await bekleDevam();}
+    const c=carklar.find(c=>c.x===o.x&&c.y===o.y&&!c.o2ok);
+    if(c){animDevam=false;aktifOyuncu=kodOynayan;carkIsle(c);await bekleDevam();}
+    if(o.x===bitis.x&&o.y===bitis.y)break;
+  }
+  const o1=oyuncular[kodYazan],o2=oyuncular[kodOynayan];
+  const kazanan=o1.skor>o2.skor?`🏆 O${kodYazan+1} kazandı!`:o2.skor>o1.skor?`🏆 O${kodOynayan+1} kazandı!`:'🤝 Berabere!';
+  document.getElementById('mesaj').textContent=`Oyun bitti! O1: ${o1.skor}p — O2: ${o2.skor}p — ${kazanan}`;
+  oyunFazi='bitti';updateUI();
+}
+
+function paletKapat(kapat){
+  document.querySelectorAll('.palet-kart').forEach(k=>k.classList.toggle('disabled-kart',kapat));
+  ['calistir-btn','geri-btn','temizle-btn'].forEach(id=>document.getElementById(id).disabled=kapat);
+}
+
+// ===== BEKLEME (3 SANİYE) =====
+function beklemeBaslat(){
+  const ov=document.getElementById('bekleme-overlay');
+  const sayacEl=document.getElementById('bekleme-sayac');
+  const aciklamaEl=document.getElementById('kod-yazan-aciklama');
+  const altEl=document.getElementById('bekleme-alt');
+  ov.style.display='flex';aciklamaEl.style.display='none';sayacEl.textContent='3';
+  document.querySelector('#bekleme-overlay h2').textContent='⏳ 3 saniye bekleyin, kod yazan rastgele bir şekilde seçiliyor...';
+  altEl.textContent='Lütfen bekleyin...';
+  let kalan=3;
+  const t=setInterval(()=>{
+    kalan--;
+    if(kalan>0){sayacEl.textContent=kalan;}
+    else{
+      clearInterval(t);
+      kodYazan=Math.floor(Math.random()*2);kodOynayan=1-kodYazan;aktifOyuncu=kodYazan;
+      const RENKLER=['#64b4ff','#ff96c8'];const ADLAR=['Oyuncu 1 🔵','Oyuncu 2 🩷'];
+      sayacEl.textContent='';
+      document.querySelector('#bekleme-overlay h2').textContent='✅ Seçim Tamamlandı!';
+      altEl.textContent=`${ADLAR[kodOynayan]} kodu takip edecek.`;
+      aciklamaEl.style.display='block';
+      aciklamaEl.style.background=RENKLER[kodYazan]+'22';
+      aciklamaEl.style.border=`2px solid ${RENKLER[kodYazan]}`;
+      aciklamaEl.style.color=RENKLER[kodYazan];
+      aciklamaEl.textContent=`✏️ ${ADLAR[kodYazan]} kodu yazıyor!`;
+      setTimeout(()=>{
+        ov.style.display='none';oyunFazi='kodYazma';
+        document.getElementById('secilen-baslik').textContent=`KOD (O${kodYazan+1})`;
+        updateUI();
+      },2000);
+    }
+  },1000);
+}
+
+// ===== YENİ OYUN =====
+function yeniOyun(){
+  tema=TEMALAR[Math.floor(Math.random()*TEMALAR.length)];
+  document.getElementById('tema-adi').textContent=tema.ad;
+  oyuncular=[
+    {x:0,y:0,yonIdx:2,skor:100,renk:'#5bc8ff',gozRenk:'#1a6a99'},
+    {x:0,y:0,yonIdx:2,skor:100,renk:'#ff96c8',gozRenk:'#aa3377'},
+  ];
+  aktifOyuncu=0;kodYazan=0;kodOynayan=1;
+  secilenKartlar=[];o1Rota=[];oyunFazi='bekleme';
+  overlay.classList.remove('goster');
+  document.getElementById('mesaj').textContent='';
+  document.getElementById('secilen-sag').style.opacity='1';
+  document.getElementById('kart-paleti').style.opacity='1';
+  kanvayiAyarla();updateUI();guncelleSag();paletKapat(false);
+  bgOlustur();bgCiz();genMaze();nesneOlustur();
+  bitis={x:COLS-1,y:ROWS-1};draw();
+  beklemeBaslat();
+}
+
+yeniOyun();
+</script>
+</body>
+</html>
